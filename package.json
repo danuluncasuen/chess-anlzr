@@ -14,7 +14,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "preview": "vite preview",
-    "serve:lan": "npm run build && vite preview --host --port 4173 --strictPort"
+    "serve:lan": "npm run build && vite preview --host --port 4173 --strictPort",
+    "calibrate": "rolldown -c scripts/calibrate/rolldown.config.mjs && node node_modules/.calibrate/cli.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

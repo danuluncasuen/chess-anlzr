@@ -43,6 +43,7 @@ function move(color: 'white' | 'black', loss: number, extra: Partial<MoveAnalysi
     winProbBefore: 0.5,
     winProbAfter: 0.5 - loss / 100,
     secondBestWinProb: null,
+    difficulty: 0,
     winProbLoss: loss / 100,
     centipawnLoss: 0,
     class: classifyLoss(loss / 100),

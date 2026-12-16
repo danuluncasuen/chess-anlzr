@@ -28,3 +28,6 @@ public/engine
 
 # Wrangler (Cloudflare CLI) local cache
 .wrangler
+
+# Rating calibration data (npm run calibrate)
+calibration/

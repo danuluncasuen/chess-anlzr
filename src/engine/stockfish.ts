@@ -1,17 +1,27 @@
 import { abortError, type Engine, type PositionEval } from './types'
 import { parseBestMove, parseInfo, sideToMove, toWhitePov, type InfoLine } from './uci'
 
-/** Served from public/engine/ (copied there by scripts/copy-engine.mjs). */
-const ENGINE_URL = `${import.meta.env.BASE_URL}engine/stockfish-lite-single.js`
-
 type LineListener = (line: string) => void
+
+/** What the engine runs in: a Web Worker in the browser, or an adapter for Node (scripts/calibrate). */
+export interface EngineWorker {
+  postMessage(command: string): void
+  onmessage: ((e: { data: unknown }) => void) | null
+  onerror: ((e: { message?: string }) => void) | null
+  terminate(): void
+}
+
+/** The browser engine, served from public/engine/ (copied there by scripts/copy-engine.mjs). */
+function browserWorker(): EngineWorker {
+  return new Worker(`${import.meta.env.BASE_URL}engine/stockfish-lite-single.js`) as unknown as EngineWorker
+}
 
 /**
  * Stockfish WASM running in its own Web Worker (the engine file is itself a
  * worker script), so analysis never blocks the page. Searches run one at a time.
  */
 export class StockfishEngine implements Engine {
-  private worker: Worker | null = null
+  private worker: EngineWorker | null = null
   private ready: Promise<string> | null = null
   private listeners = new Set<LineListener>()
   /** Rejects every pending command if the engine crashes or is shut down. */
@@ -21,6 +31,12 @@ export class StockfishEngine implements Engine {
   private queue: Promise<unknown> = Promise.resolve()
   /** The engine's current MultiPV setting (how many lines it scores). */
   private lines = 1
+
+  private createWorker: () => EngineWorker
+
+  constructor(createWorker: () => EngineWorker = browserWorker) {
+    this.createWorker = createWorker
+  }
 
   init(): Promise<string> {
     this.ready ??= this.start()
@@ -41,9 +57,9 @@ export class StockfishEngine implements Engine {
   }
 
   private async start(): Promise<string> {
-    const worker = new Worker(ENGINE_URL)
+    const worker = this.createWorker()
     this.worker = worker
-    worker.onmessage = (e: MessageEvent) => {
+    worker.onmessage = (e) => {
       for (const listener of [...this.listeners]) listener(String(e.data))
     }
     worker.onerror = (e) => this.fail(new Error(`Engine crashed: ${e.message || 'unknown error'}`))

@@ -9,11 +9,12 @@ import {
   type MoveAnalysis,
   type MoveClass,
 } from '../analysis/classify'
-import { gameAccuracy } from '../analysis/accuracy'
+import { gameAccuracy, playAccuracy } from '../analysis/accuracy'
+import { HARD } from '../analysis/difficulty'
 import { sacrificedMaterial } from '../analysis/brilliant'
 import { estimateGameRating } from '../analysis/rating'
 import { db } from '../db/db'
-import type { Game } from '../types'
+import type { Color, Game } from '../types'
 import { usePositionEval } from '../analysis/usePositionEval'
 import { shownGameFen, tryMove, type VariationMove } from '../chess/variation'
 import { EvalGraph } from './EvalGraph'
@@ -275,11 +276,13 @@ function AccuracyVerdict({
   usualAccuracy: number | null
 }) {
   const mine = gameAccuracy(moves, game.myColor)
-  const theirs = gameAccuracy(moves, game.myColor === 'white' ? 'black' : 'white')
+  const opponentColor = game.myColor === 'white' ? 'black' : 'white'
+  const theirs = gameAccuracy(moves, opponentColor)
   if (mine === null) return <p className="muted">You made no moves in this game.</p>
 
-  const myEstimate = estimateGameRating(mine)
-  const theirEstimate = theirs === null ? null : estimateGameRating(theirs)
+  const myEstimate = estimateGameRating(playAccuracy(moves, game.myColor) ?? mine)
+  const theirEstimate =
+    theirs === null ? null : estimateGameRating(playAccuracy(moves, opponentColor) ?? theirs)
   const fmt = (a: number) => `${a.toFixed(1)}%`
   const usual = usualAccuracy
   const vsUsual =
@@ -298,6 +301,7 @@ function AccuracyVerdict({
   } else {
     conclusion += '.'
   }
+  const difficultyNote = difficultyNoteFor(moves, game.myColor, myEstimate - estimateGameRating(mine))
 
   return (
     <div className="verdict">
@@ -316,13 +320,35 @@ function AccuracyVerdict({
         )}
       </div>
       <p>
-        {conclusion}{' '}
+        {conclusion}
+        {difficultyNote && ` ${difficultyNote}`}{' '}
         <span className="muted" title={ONE_GAME_CAVEAT}>
           (rough: one game moves the estimate only partway from 1000)
         </span>
       </p>
     </div>
   )
+}
+
+/** Rating points the difficulty adjustment must move an estimate by before the verdict explains it. */
+const NOTABLE_DIFFICULTY_SHIFT = 100
+
+/**
+ * Why the "played like" estimate differs from what the accuracy alone suggests, when it differs
+ * notably (`shift` rating points): hard-to-find moves are credited, easy positions aren't.
+ */
+function difficultyNoteFor(moves: MoveAnalysis[], color: Color, shift: number): string | null {
+  if (Math.abs(shift) < NOTABLE_DIFFICULTY_SHIFT) return null
+  if (shift < 0) {
+    return 'Few of your moves were hard to find, so the estimate is a little below what the accuracy alone suggests.'
+  }
+  const hard = moves.filter((m) => m.color === color && m.difficulty >= HARD)
+  const found = hard.filter((m) => m.winProbLoss < 0.02).length
+  const credit =
+    found === 0
+      ? 'Missing those counts less against you'
+      : `You found ${found === hard.length ? (found === 1 ? 'it' : 'all of them') : found}. Finding those counts extra and missing them counts less`
+  return `A hard game: ${hard.length === 1 ? 'one of your moves' : `${hard.length} of your moves`} had only one good answer. ${credit}, so the estimate is above what the accuracy alone suggests.`
 }
 
 function ErrorCounts({

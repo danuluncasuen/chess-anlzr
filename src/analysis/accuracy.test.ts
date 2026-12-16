@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { PositionEval, Score } from '../engine/types'
-import { accuracyHue, accuracyWord, gameAccuracy, moveAccuracy } from './accuracy'
+import {
+  accuracyHue,
+  accuracyWord,
+  gameAccuracy,
+  moveAccuracy,
+  playAccuracy,
+  TYPICAL_DIFFICULTY_GAIN,
+} from './accuracy'
 import { classifyGame } from './classify'
 
 const cp = (value: number): Score => ({ type: 'cp', value })
@@ -58,6 +65,37 @@ describe('gameAccuracy', () => {
     const moves = movesFor('1. e4 *', [ev(20), ev(20)])
     expect(gameAccuracy(moves, 'black')).toBeNull()
     expect(gameAccuracy([], 'white')).toBeNull()
+  })
+})
+
+describe('playAccuracy', () => {
+  const pgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *'
+  // White blunders on move 2 (50% → 20%) and plays the engine's moves otherwise.
+  const base = movesFor(pgn, [ev(20, 'e2e4'), ev(20), ev(20, 'g1f3'), ev(-500), ev(-500, 'f1b5'), ev(-500), ev(-500)])
+  /** The game with White's move at `ply` (1-based) in a position of the given difficulty and gap. */
+  const withHard = (ply: number, difficulty: number, gap: number) =>
+    base.map((m) =>
+      m.ply === ply ? { ...m, difficulty, secondBestWinProb: m.winProbBefore - gap } : m,
+    )
+
+  it('is plain accuracy less the typical gain when no position was hard', () => {
+    expect(playAccuracy(base, 'white')).toBeCloseTo(gameAccuracy(base, 'white')! - TYPICAL_DIFFICULTY_GAIN, 5)
+  })
+
+  it('forgives part of missing a hard-to-find move', () => {
+    const lost = base[2]!.winProbBefore - base[2]!.winProbAfter
+    const hardMiss = playAccuracy(withHard(3, 1, lost), 'white')!
+    expect(hardMiss).toBeGreaterThan(playAccuracy(base, 'white')!)
+    // Only part of it: still well below a game without the blunder.
+    expect(hardMiss).toBeLessThan(90)
+  })
+
+  it('counts finding a hard move for more', () => {
+    expect(playAccuracy(withHard(5, 1, 0.3), 'white')!).toBeGreaterThan(playAccuracy(base, 'white')!)
+  })
+
+  it('is null for a player with no moves', () => {
+    expect(playAccuracy([], 'white')).toBeNull()
   })
 })
 
