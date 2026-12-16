@@ -2,6 +2,15 @@ import { pgnToPositions } from '../chess/positions'
 import type { Engine, PositionEval } from '../engine/types'
 import type { Analysis, Game } from '../types'
 
+/** Search depth of every analysis (the rating calibration in scripts/calibrate uses the same). */
+export const DEFAULT_DEPTH = 12
+/**
+ * Engine lines per position: the best move and the second-best, so a brilliant move can be told
+ * apart from one of several good moves, and hard-to-find moves recognized. Analyses with fewer
+ * lines get redone.
+ */
+export const ANALYSIS_LINES = 2
+
 export interface AnalyzeOptions {
   depth: number
   /** Engine lines per position; 2 also scores the second-best move (for brilliant moves). */

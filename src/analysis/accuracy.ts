@@ -19,6 +19,50 @@ export function moveAccuracy(winPctBefore: number, winPctAfter: number): number 
  * - harmonic, so a few big blunders pull the result down hard.
  */
 export function gameAccuracy(moves: MoveAnalysis[], color: Color): number | null {
+  return accuracyOver(moves, color, (m) => ({
+    accuracy: moveAccuracy(m.winProbBefore * 100, m.winProbAfter * 100),
+    weight: 1,
+  }))
+}
+
+/**
+ * Of the winning chances lost by missing a hard-to-find move, the share that counts against the
+ * player: only the best move kept them, so missing it is forgiven half of the gap to the
+ * second-best move (scaled by how hard the position was).
+ */
+export const HARD_MISS_SHARE = 0.5
+
+/**
+ * The typical gain of playAccuracy over gameAccuracy (median over 72 player-games of 700–1250
+ * rated chess.com players, 2026-11-12), taken back off so an ordinary game keeps its estimate and
+ * the rating calibration (made on plain accuracy) still holds: only games harder or easier than
+ * usual move.
+ */
+export const TYPICAL_DIFFICULTY_GAIN = 0.7
+
+/**
+ * Accuracy with the difficulty of the moves taken into account (0..100), for the rating estimates;
+ * null if the player made no moves. Like gameAccuracy, except that:
+ * - missing a hard-to-find move costs less: see HARD_MISS_SHARE;
+ * - hard positions count up to twice as much, so finding the one move that holds earns more;
+ * - the typical gain from both is taken back off (TYPICAL_DIFFICULTY_GAIN).
+ */
+export function playAccuracy(moves: MoveAnalysis[], color: Color): number | null {
+  const raw = accuracyOver(moves, color, (m) => {
+    const drop = Math.max(0, m.winProbBefore - m.winProbAfter)
+    const gap = m.secondBestWinProb === null ? 0 : Math.max(0, m.winProbBefore - m.secondBestWinProb)
+    const forgiven = (1 - HARD_MISS_SHARE) * m.difficulty * Math.min(drop, gap)
+    return { accuracy: moveAccuracy(100, 100 - (drop - forgiven) * 100), weight: 1 + m.difficulty }
+  })
+  return raw === null ? null : Math.min(100, Math.max(0, raw - TYPICAL_DIFFICULTY_GAIN))
+}
+
+/** The accuracy formula above, with each move's accuracy and extra weight given by `score`. */
+function accuracyOver(
+  moves: MoveAnalysis[],
+  color: Color,
+  score: (m: MoveAnalysis) => { accuracy: number; weight: number },
+): number | null {
   if (moves.length === 0) return null
 
   // White's winning chances (%) at every position, start included.
@@ -26,13 +70,13 @@ export function gameAccuracy(moves: MoveAnalysis[], color: Color): number | null
     winProbability(moves[0]!.evalBefore) * 100,
     ...moves.map((m) => winProbability(m.evalAfter) * 100),
   ]
-  const weights = volatilityWeights(winPcts)
+  const volatility = volatilityWeights(winPcts)
 
-  const scored = moves.flatMap((m, i) =>
-    m.color === color
-      ? [{ accuracy: moveAccuracy(m.winProbBefore * 100, m.winProbAfter * 100), weight: weights[i]! }]
-      : [],
-  )
+  const scored = moves.flatMap((m, i) => {
+    if (m.color !== color) return []
+    const { accuracy, weight } = score(m)
+    return [{ accuracy, weight: volatility[i]! * weight }]
+  })
   if (scored.length === 0) return null
 
   const weightSum = scored.reduce((s, x) => s + x.weight, 0)

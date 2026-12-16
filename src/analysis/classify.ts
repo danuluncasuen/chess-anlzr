@@ -1,4 +1,5 @@
 import { phaseOf, tagsOf, type MoveTag, type Phase } from '../chess/phase'
+import { moveDifficulty } from './difficulty'
 import { isBrilliant } from './brilliant'
 import type { PieceSymbol } from 'chess.js'
 import { pgnToPositions, uciToSan } from '../chess/positions'
@@ -45,6 +46,8 @@ export interface MoveAnalysis {
    * was only one legal move or the analysis predates second-best scores.
    */
   secondBestWinProb: number | null
+  /** How hard the position was to play, 0..1 (see moveDifficulty). */
+  difficulty: number
   winProbLoss: number
   /** Drop in the mover's eval in centipawns (capped at ±1000, mate counts as 1000). */
   centipawnLoss: number
@@ -120,6 +123,13 @@ export function classifyGame(pgn: string, analysis: Analysis): MoveAnalysis[] {
       winProbBefore,
       winProbAfter,
       secondBestWinProb,
+      difficulty: moveDifficulty({
+        fenBefore: positions[i]!,
+        bestMoveUci: before.bestMove,
+        winProbBefore,
+        secondBestWinProb,
+        previous: moves[i - 1] ?? null,
+      }),
       winProbLoss,
       centipawnLoss,
       class: isBrilliant({

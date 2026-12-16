@@ -33,11 +33,11 @@ export function SummaryView({ summary, totalGames }: Props) {
       </p>
 
       <div className="stat-tiles">
-        {summary.accuracy !== null && (
+        {summary.accuracy !== null && summary.playAccuracy !== null && (
           <>
             <StatTile value={`${summary.accuracy.toFixed(1)}%`} label="average accuracy" />
             <RatingTile
-              accuracy={summary.accuracy}
+              accuracy={summary.playAccuracy}
               games={overall.games}
               rating={summary.rating}
               otherType={onlyOtherType(summary.byTimeClass)}
@@ -80,11 +80,11 @@ function RatingTile({
   return (
     <div
       className="stat-tile"
-      title="Rough estimate from your average accuracy, calibrated on chess.com blitz games. The range narrows as more games are analyzed."
+      title="Rough estimate from your accuracy, crediting hard-to-find moves, calibrated on chess.com blitz games. The range narrows as more games are analyzed."
     >
       <strong>~{estimate}</strong>
       <span>
-        rating your accuracy suggests (likely {low}–{high})
+        rating your play suggests (likely {low}–{high})
         {rating !== null && `; you're rated ~${Math.round(rating)}${otherType ? ` in ${otherType}` : ''}`}
         {otherType && '. Calibrated on blitz, so it compares best with a blitz rating'}
       </span>

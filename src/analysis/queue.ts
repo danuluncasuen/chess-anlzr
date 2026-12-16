@@ -2,14 +2,9 @@ import { PgnParseError } from '../chess/positions'
 import { db } from '../db/db'
 import { isAbortError, type Engine } from '../engine/types'
 import type { Analysis, Game } from '../types'
-import { analyzeGame } from './analyzeGame'
+import { ANALYSIS_LINES, analyzeGame, DEFAULT_DEPTH } from './analyzeGame'
 
-export const DEFAULT_DEPTH = 12
-/**
- * Engine lines per position: the best move and the second-best, so a brilliant move can be told
- * apart from one of several good moves. Analyses with fewer lines get redone.
- */
-export const ANALYSIS_LINES = 2
+export { ANALYSIS_LINES, DEFAULT_DEPTH }
 
 /** idle: work left, not started. done: nothing left. */
 export type QueueStatus = 'idle' | 'running' | 'paused' | 'done'

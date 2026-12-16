@@ -60,7 +60,7 @@ export function GameList({ games, analysis, accuracies, brilliantCounts, usualAc
           {g.opening ?? '—'}
         </td>
         <td className="accuracy">
-          {accuracyCell(accuracies.get(g.id)?.mine ?? null, usualAccuracy)}
+          {accuracyCell(accuracies.get(g.id) ?? null, usualAccuracy)}
         </td>
         <td className="status-cell">{analysisStatus(g.id, analysis, onOpen)}</td>
       </tr>
@@ -125,8 +125,10 @@ function analysisStatus(
 const NOTABLE_GAP = 5
 
 /** The game's accuracy and "played like" estimate; the arrow compares it with the player's average. */
-function accuracyCell(accuracy: number | null, usual: number | null) {
+function accuracyCell(scores: GameAccuracy | null, usual: number | null) {
+  const accuracy = scores?.mine ?? null
   if (accuracy === null) return <span className="muted">—</span>
+  const estimate = estimateGameRating(scores?.myPlay ?? accuracy)
   const gap = usual === null ? 0 : accuracy - usual
   return (
     <>
@@ -134,9 +136,9 @@ function accuracyCell(accuracy: number | null, usual: number | null) {
       <span
         className="play-rating"
         style={{ '--hue': accuracyHue(accuracy) } as CSSProperties}
-        title={`${accuracyWord(accuracy)} game: ${accuracy.toFixed(1)}% accuracy, played like ~${estimateGameRating(accuracy)}`}
+        title={`${accuracyWord(accuracy)} game: ${accuracy.toFixed(1)}% accuracy, played like ~${estimate}`}
       >
-        {accuracy.toFixed(1)}% <span className="muted">~{estimateGameRating(accuracy)}</span>
+        {accuracy.toFixed(1)}% <span className="muted">~{estimate}</span>
       </span>
       {gap >= NOTABLE_GAP && (
         <span className="trend trend-up" title={`${gap.toFixed(1)} points above your average`}>
